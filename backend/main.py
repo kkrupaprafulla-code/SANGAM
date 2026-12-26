@@ -31,7 +31,7 @@ class TranslateIn(BaseModel):
 class TTSIn(BaseModel):
     text: str
     target_language_code: str = "en-IN"
-    speaker: str = "anushka"
+    speaker: str = "priya"
 
 
 @app.get("/health")
@@ -88,9 +88,11 @@ async def text_to_speech(payload: TTSIn):
                 "inputs": [payload.text],
                 "target_language_code": payload.target_language_code,
                 "speaker": payload.speaker,
-                "model": "bulbul:v2",
+                "model": "bulbul:v3",
             },
         )
     if resp.status_code != 200:
         raise HTTPException(status_code=resp.status_code, detail=resp.text)
     return resp.json()
+
+
