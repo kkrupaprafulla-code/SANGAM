@@ -7,3 +7,5 @@ backend/__pycache__/
 *.pyc
 
 backend/*.wav
+
+backend/sangam_cache.db
