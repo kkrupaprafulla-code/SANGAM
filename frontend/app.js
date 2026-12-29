@@ -1,6 +1,13 @@
 ﻿import { createIslCameraController } from "./isl-gesture.js";
 
-const API = "http://127.0.0.1:8000";
+const RENDER_API = "https://sangam-pjky.onrender.com";
+const LOCAL_API = "http://127.0.0.1:8000";
+const API =
+  window.location.hostname === "127.0.0.1" ||
+  window.location.hostname === "localhost"
+    ? LOCAL_API
+    : RENDER_API;
+
 const THEME_STORAGE_KEY = "sangam_theme";
 const ISL_FALLBACK_PHRASE =
   "Please request a qualified Indian Sign Language interpreter";
