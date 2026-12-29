@@ -205,15 +205,22 @@ async def speech_to_text(file: UploadFile = File(...), language_code: str = Form
     if len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="Audio file exceeds 10 MB limit")
 
+    raw_ct = (file.content_type or "audio/webm").split(";")[0].strip()
+    filename = file.filename or ("audio.webm" if "webm" in raw_ct else "audio.wav")
+    stt_model = os.getenv("SARVAM_STT_MODEL", "saaras:v3")
+
     async with httpx.AsyncClient(timeout=60.0) as client:
         resp = await client.post(
             f"{SARVAM_BASE_URL}/speech-to-text",
             headers={"api-subscription-key": api_key},
-            files={"file": (file.filename or "audio.wav", audio_bytes, file.content_type or "audio/wav")},
-            data={"language_code": language_code, "model": "saaras:v2.5"},
+            files={"file": (filename, audio_bytes, raw_ct)},
+            data={"language_code": language_code, "model": stt_model},
         )
     if resp.status_code != 200:
-        raise HTTPException(status_code=resp.status_code, detail="Upstream STT failed")
+        raise HTTPException(
+            status_code=resp.status_code,
+            detail=f"Upstream STT failed ({stt_model}): {resp.text[:300]}",
+        )
     return resp.json()
 
 
