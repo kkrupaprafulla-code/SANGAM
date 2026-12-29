@@ -78,6 +78,19 @@ function setStatus(msg, ok = false) {
   statusEl.classList.toggle("ok", ok);
 }
 
+function pickRecordingMimeType() {
+  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
+    return "";
+  }
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+}
+
 async function runFlow(text, src, dst, { skipTranslate = false } = {}) {
   const clean = typeof text === "string" ? text.trim() : "";
   if (!clean) {
@@ -156,15 +169,31 @@ micBtn.addEventListener("click", async () => {
   try {
     if (!recorder || recorder.state === "inactive") {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      recorder = new MediaRecorder(stream);
+      const mimeType = pickRecordingMimeType();
+      recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       chunks = [];
-      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         (async () => {
           try {
+            const actualMime = recorder.mimeType || mimeType || "audio/webm";
+            const ext = actualMime.includes("mp4")
+              ? "mp4"
+              : actualMime.includes("ogg")
+              ? "ogg"
+              : "webm";
+            const blob = new Blob(chunks, { type: actualMime });
+            if (blob.size < 512) {
+              setStatus("Recording too short — hold Record for 2–3 seconds.");
+              return;
+            }
             const fd = new FormData();
-            fd.append("file", new Blob(chunks, { type: "audio/webm" }), "speech.webm");
+            fd.append("file", blob, `speech.${ext}`);
             fd.append("language_code", patientLang.value);
             setStatus("Transcribing with Saaras...");
             const res = await fetch(`${API}/api/stt`, { method: "POST", body: fd });
@@ -175,6 +204,8 @@ micBtn.addEventListener("click", async () => {
             inputText.value = transcript;
             if (transcript) {
               await runFlow(transcript, patientLang.value, staffLang.value);
+            } else {
+              setStatus("No speech detected in recording.");
             }
           } catch (err) {
             setStatus(`STT error: ${err.message}`);
@@ -185,6 +216,7 @@ micBtn.addEventListener("click", async () => {
       recorder.start();
       micBtn.textContent = "Stop Recording";
       micBtn.setAttribute("aria-pressed", "true");
+      setStatus("Recording... speak clearly, then click Stop Recording.");
     } else {
       recorder.stop();
       micBtn.textContent = "Record (Saaras)";
