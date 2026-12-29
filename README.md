@@ -1,77 +1,75 @@
 # SANGAM
 
-SANGAM is an accessible hospital communication web app that bridges patients and clinical staff. It combines a quick AAC (Augmentative and Alternative Communication) board, multilingual text input, speech-to-text, translation and voice playback.
+**An accessible communication bridge between patients and hospital staff.**
 
-Built with **FastAPI** and **Sarvam AI** for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon#leaderboard).
+A patient who cannot speak, or does not share a language with the staff, still needs to say "I am in pain". SANGAM combines a one-tap phrase board, speech and text translation, voice playback and a sign-gesture helper in one web app.
+
+Built with **FastAPI** and **Sarvam AI** for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+
+**[Live app](https://sangam-fawn.vercel.app/)** · **[Demo video](https://youtu.be/IdgcMaOuefo?si=BwY5rWiGgKKboWxU)** · **[Backend API](https://sangam-pjky.onrender.com)**
+
+> **Note:** The backend runs on Render's free tier and sleeps when idle. The first request may be slow or return `502 Bad Gateway`. Wait a moment and retry.
 
 ## Features
 
-- Quick AAC board for common patient needs
-- Speak or type a message
-- Translation between patient and staff languages
-- Voice playback of translated messages
-- High-contrast, accessible layout
+- **AAC board:** one-tap clinical phrases for urgent and routine needs (AAC means Augmentative and Alternative Communication).
+- **Voice and text input:** speak or type in English and supported Indian languages.
+- **Translation and playback:** translate between patient and staff, then play the result aloud.
+- **ISL / ASL gesture helper:** in-browser MediaPipe detection with pose locking, plus a fallback phrase to request a qualified interpreter.
+- **Triage phrases and caching:** a `/api/triage-phrase` endpoint backed by SQLite caching.
+- **Accessible themes:** colorblind-safe Okabe-Ito palette by default, with a High Contrast option.
+
+## How It Works
+
+```mermaid
+flowchart LR
+    U[Patient or staff] --> F[Web frontend]
+    F -->|REST| B[FastAPI backend]
+    B --> S[Sarvam AI]
+    B --> C[(SQLite cache)]
+    F --> G[MediaPipe in browser]
+```
 
 ## Sarvam AI Stack
 
 | Model | Endpoint | Purpose |
-|---|---|---|
-| Saaras (`saaras:v2.5`) | `/api/stt` | Speech-to-text |
-| Mayura (`mayura:v1`) | `/api/translate` | Multilingual translation |
-| Bulbul (`bulbul:v3`, speaker `priya`) | `/api/tts` | Text-to-speech |
+| --- | --- | --- |
+| Saaras (`saaras:v3`, set by `SARVAM_STT_MODEL`) | `/api/stt` | Speech to text |
+| Mayura (`mayura:v1`) | `/api/translate` | Translation |
+| Bulbul (`bulbul:v3`, speaker `priya`) | `/api/tts` | Text to speech |
 
-## Project Structure
+Other routes: `/health`, `/api/triage-phrase`, `/api/converse`.
 
-```text
-SANGAM/
-├── backend/
-│   ├── main.py          # FastAPI routes: /health, /api/translate, /api/stt, /api/tts
-│   ├── .env             # Local SARVAM_API_KEY (gitignored)
-│   └── venv/            # Python virtual environment
-├── frontend/
-│   ├── index.html       # AAC board, language selectors, mic/text controls, audio player
-│   ├── style.css        # High-contrast, accessible layout
-│   └── app.js           # Client API calls and MediaRecorder flow
-├── .gitignore
-└── README.md
-```
+## Getting Started (Windows PowerShell)
 
-## Setup and Run Locally
-
-The commands below are for Windows PowerShell.
+**You need:** Python 3, a [Sarvam API key](https://dashboard.sarvam.ai/), and a browser with microphone and camera access.
 
 ### 1. Backend
-
-From the project root, create and activate a virtual environment:
 
 ```powershell
 cd backend
 python -m venv venv
 .\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 ```
 
-Install the dependencies:
-
-```powershell
-pip install fastapi uvicorn httpx python-dotenv python-multipart
-```
-
-Create `backend/.env` with your API key from [Indus](https://indus.sarvam.ai/key-management?utm_source=devrel&utm_campaign=year-end-hackathon):
+Create `backend/.env`:
 
 ```env
 SARVAM_API_KEY=your_sarvam_api_key_here
+SARVAM_STT_MODEL=saaras:v3
 ```
 
 Start the server:
 
 ```powershell
-.\venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Verify it is running (in another terminal):
+Check that it is running:
 
 ```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/health"
+Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
 ### 2. Frontend
@@ -79,27 +77,32 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/health"
 In a second terminal, from the project root:
 
 ```powershell
-cd frontend
-..\backend\venv\Scripts\python.exe -m http.server 5500
+python -m http.server 5500 --directory frontend
 ```
 
-Open `http://127.0.0.1:5500/` in Chrome.
+Open http://localhost:5500. When run locally, the app calls the backend at `http://127.0.0.1:8000`.
 
-## Usage
+## Project Structure
 
-1. Select the Patient and Staff languages.
-2. Tap a Quick AAC Board button: `I need help`, `I am uncomfortable`, `Call the nurse`, `I need water` or `ISL Interpreter`.
-3. Or type a message, or use **Record** (Saaras).
-4. Click **Translate & Speak** (Mayura + Bulbul).
+```text
+SANGAM/
+├── backend/
+│   ├── main.py            # FastAPI routes
+│   ├── requirements.txt
+│   └── .env               # API key (gitignored)
+├── frontend/
+│   ├── index.html         # AAC board, language selectors, controls, sign panel
+│   ├── style.css          # Okabe-Ito and High Contrast themes
+│   ├── app.js             # API calls, recording, gesture lock logic
+│   └── isl-gesture.js     # Camera controller for pose detection
+├── .gitignore
+└── README.md
+```
 
-## Supported Languages (UI)
+## Limitations
 
-**Patient:** Hindi (`hi-IN`), Telugu (`te-IN`), English (`en-IN`), Tamil (`ta-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Bengali (`bn-IN`), Marathi (`mr-IN`), Gujarati (`gu-IN`), Punjabi (`pa-IN`)
+SANGAM is a hackathon prototype, not a medical device.
 
-**Staff:** English (`en-IN`), Telugu (`te-IN`), Hindi (`hi-IN`)
-
-## Integration Notes and Troubleshooting
-
-- **Bulbul migration:** `bulbul:v2` returned a deprecation error during testing, so `/api/tts` now uses `bulbul:v3`. The speaker was changed from `anushka` to `priya`, which is compatible with v3.
-- **PowerShell quoting:** When writing `frontend/app.js` from PowerShell, use single-quoted here-strings (`@' ... '@`) so template literals and backticks are not altered.
-- **Browser DevTools:** Use `Ctrl + Shift + J` or `Ctrl + Shift + I` if your laptop hotkeys intercept `F12`.
+- The sign helper detects gestures and poses. It is not a full ISL or ASL translator.
+- Machine translation and speech recognition can make mistakes. Confirm anything critical with a qualified interpreter or clinician.
+- Do not enter real patient data into this demo.
